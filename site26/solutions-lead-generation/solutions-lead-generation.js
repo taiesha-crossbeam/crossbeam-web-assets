@@ -1,113 +1,86 @@
 /* wfpage: built from redesign/site/solutions-lead-generation.html */
-/* story reels: scroll-stepped */
+/* story reels: one timeline per chapter */
 (function(){
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var STEP = .75;   /* scroll per step, as a share of the screen (a Home day is 76vh) */
-  var reels = [];
-  [].forEach.call(document.querySelectorAll('.rls'), function(g){ g.classList.add('rls--sc'); });
   [].forEach.call(document.querySelectorAll('.rl'), function(rl){
-    /* the panel (copy + frame) moves into a sticky wrapper; the article becomes the scroll track */
-    var pin = document.createElement('div'); pin.className = 'rl__pin';
-    while(rl.firstChild) pin.appendChild(rl.firstChild);
-    rl.appendChild(pin); rl.classList.add('rl--sc');
     var st = rl.querySelector('.st'), steps = [].slice.call(rl.querySelectorAll('.rl__s')), total = +rl.getAttribute('data-total');
     var at = steps.map(function(s){ return +s.getAttribute('data-at'); });
-    var evs = [], cur = st.querySelector('.cur'), path = [];
+    var evs = [], cur = st.querySelector('.cur'), path = [], timers = [], t0 = 0, playing = false, visible = false, paused = false, from = 0;
     [].forEach.call(st.querySelectorAll('[data-seq]'), function(el){
       el.getAttribute('data-seq').split(',').forEach(function(x){ var i = x.indexOf(':'); evs.push({el: el, ms: +x.slice(0, i), fx: x.slice(i + 1)}); });
       var lb = el.querySelector('.lbl'); if(lb) lb.dataset.l = lb.textContent;
     });
-    if(cur) cur.getAttribute('data-path').split(',').forEach(function(x){ var i = x.indexOf(':'); var s = x.slice(i + 1), h = s.charAt(0) === '~'; path.push({ms: +x.slice(0, i), sel: h ? s.slice(1) : s, hover: h}); });
-    var R = {rl: rl, pin: pin, st: st, steps: steps, at: at, total: total, evs: evs, cur: cur, path: path, list: rl.querySelector('.rl__steps'), k: -2, timers: []};
-    reels.push(R);
+    if(cur) cur.getAttribute('data-path').split(',').forEach(function(x){ var i = x.indexOf(':'); var s = x.slice(i + 1), h = s.charAt(0) === '~'; path.push({ms: +x.slice(0, i), sel: h ? s.slice(1) : s, hover: h}); });   /* ~selector = hover, no click */
+    /* keep the step list from changing height */
+    var list = rl.querySelector('.rl__steps');
+    function reserve(){ list.style.minHeight = ''; var max = 0, on = steps.findIndex(function(s){ return s.classList.contains('is-on'); });
+      steps.forEach(function(s, k){ steps.forEach(function(x, j){ x.classList.toggle('is-on', j === k); }); max = Math.max(max, list.offsetHeight); });
+      steps.forEach(function(x, j){ x.classList.toggle('is-on', j === on); }); list.style.minHeight = max + 'px'; }
+    reserve(); addEventListener('resize', reserve); if(document.fonts && document.fonts.ready) document.fonts.ready.then(reserve);
+    function apply(e){
+      if(e.fx === 'press'){ e.el.classList.add('press'); timers.push(setTimeout(function(){ done(e.el); }, 200)); }
+      else if(e.fx === 'scroll') panTo(e.el);
+      else e.el.classList.add(e.fx);
+    }
+    /* 'scroll': slide the element up so its [data-scroll-to] child sits at the top, like scrolling a panel */
+    function panTo(el){ var t = el.querySelector(el.getAttribute('data-scroll-to')); el.classList.add('scroll'); if(t) el.style.transform = 'translateY(' + (-t.offsetTop) + 'px)'; }
+    function done(el){ el.classList.remove('press'); el.classList.add('done'); var lb = el.querySelector('.lbl'); if(lb && el.getAttribute('data-done-text')) lb.textContent = el.getAttribute('data-done-text'); }
+    function moveCur(p, snap){
+      var tg = st.querySelector(p.sel); if(!tg || !cur) return;
+      var sr = st.getBoundingClientRect(), r = tg.getBoundingClientRect(), k = st.offsetWidth / (sr.width || 1);
+      var x = r.left - sr.left + Math.min(r.width * .5, 36), y = r.top - sr.top + r.height * .55;
+      if(p.hover){ x = Math.min(r.right - sr.left + 8, sr.width - 26); y = r.top - sr.top + Math.min(r.height * .5, 12); }   /* hovers point from beside the target, never over its text */
+      cur.classList.add('on'); cur.style.transform = 'translate(' + (x * k).toFixed(1) + 'px,' + (y * k).toFixed(1) + 'px)';
+      cur.classList.remove('click');
+      if(!snap && !p.hover){ timers.push(setTimeout(function(){ cur.classList.add('click'); }, 760)); }
+    }
+    function stepAt(ms){ var k = 0; at.forEach(function(a, i){ if(ms >= a) k = i; }); return k; }
+    function setStep(k, ms){
+      var end = k + 1 < at.length ? at[k + 1] : total;
+      steps.forEach(function(s, j){ s.classList.remove('is-on'); s.setAttribute('aria-selected', j === k ? 'true' : 'false'); s.classList.add('bar-hold'); s.style.setProperty('--p', 0); });
+      steps[k].style.setProperty('--p', Math.min(1, Math.max(0, (ms - at[k]) / ((end - at[k]) || 1))));
+      steps[k].classList.add('is-on'); rl.style.setProperty('--d', Math.max(.3, (end - ms) / 1000) + 's'); void rl.offsetWidth;
+      steps.forEach(function(s){ s.classList.remove('bar-hold'); }); steps[k].style.setProperty('--p', 1);
+    }
+    /* hovering the step text holds the text and freezes the step's bar; the animation keeps playing, and leaving catches the text up to it */
+    function freeze(ms){ var k = stepAt(ms), end = k + 1 < at.length ? at[k + 1] : total; setStep(k, ms);
+      steps[k].classList.add('bar-hold'); steps[k].style.setProperty('--p', Math.min(1, Math.max(0, (ms - at[k]) / ((end - at[k]) || 1)))); }
+    function stop(){ timers.forEach(clearTimeout); timers = []; playing = false; }
+    function play(ms){
+      stop(); from = ms;
+      st.classList.add('snap');
+      evs.forEach(function(e){ e.el.classList.remove(e.fx, 'press', 'done'); if(e.fx === 'scroll') e.el.style.transform = ''; var lb = e.el.querySelector('.lbl'); if(lb && lb.dataset.l) lb.textContent = lb.dataset.l; });
+      if(cur){ cur.classList.remove('on', 'click'); cur.style.transform = ''; }
+      evs.forEach(function(e){ if(e.ms < ms){ if(e.fx === 'press') done(e.el); else if(e.fx === 'scroll') panTo(e.el); else e.el.classList.add(e.fx); } });
+      var last = null; path.forEach(function(p){ if(p.ms - 760 <= ms) last = p; });
+      void st.offsetWidth; if(last) moveCur(last, true); void st.offsetWidth;
+      st.classList.remove('snap'); st.classList.remove('st--fade');
+      if(!paused) setStep(stepAt(ms), ms);
+      if(reduce) return;
+      playing = true; t0 = performance.now() - ms;
+      evs.forEach(function(e){ if(e.ms >= ms) timers.push(setTimeout(function(){ apply(e); }, e.ms - ms)); });
+      path.forEach(function(p){ var t = p.ms - 760; if(t >= ms) timers.push(setTimeout(function(){ moveCur(p); }, t - ms)); });
+      at.forEach(function(a, k){ if(a > ms) timers.push(setTimeout(function(){ if(!paused) setStep(k, a); }, a - ms)); });
+      timers.push(setTimeout(function(){ if(!visible) return; st.classList.add('st--fade'); timers.push(setTimeout(function(){ play(0); }, 500)); }, total - ms));
+    }
     steps.forEach(function(s, k){
-      function go(){ var top = rl.getBoundingClientRect().top + pageYOffset - R.top + R.slice * (k + .1); scrollTo({top: Math.ceil(top), behavior: reduce ? 'auto' : 'smooth'}); }
+      function go(){ if(reduce){ var end = k + 1 < at.length ? at[k + 1] - 1 : total; play(end); setStep(k, end); } else { play(at[k]); if(paused) freeze(at[k]); } }
       s.addEventListener('click', go);
       s.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
     });
-    rl.__seek = function(ms){ stop(R); state(R, ms, true); var k = 0; at.forEach(function(a, i){ if(ms >= a) k = i; }); bar(R, k, ms, false); };
+    list.addEventListener('pointerenter', function(e){ if(e.pointerType !== 'mouse' || reduce) return; paused = true; if(playing) freeze(performance.now() - t0); });
+    list.addEventListener('pointerleave', function(e){ if(e.pointerType !== 'mouse' || reduce || !paused) return; paused = false; if(playing){ var ms = performance.now() - t0; setStep(stepAt(ms), ms); } });
+    rl.__seek = function(ms){ play(ms); stop(); };
+    if(reduce){ play(at.length > 1 ? at[1] - 1 : total); setStep(0, 0); }
+    /* start only once the frame is well in view and its load-in has settled; stop once it has scrolled away */
+    var fr = rl.querySelector('.rl__f') || rl, wait = 0;
+    if('IntersectionObserver' in window) new IntersectionObserver(function(es){ es.forEach(function(e){
+      var seen = e.isIntersecting && (e.intersectionRatio >= .6 || e.intersectionRect.height >= innerHeight * .55);
+      if(seen && !visible && !wait && !reduce){ wait = setTimeout(function(){ wait = 0; visible = true; play(0); if(paused) freeze(0); }, 450); }
+      if(!seen && wait){ clearTimeout(wait); wait = 0; }
+      if(visible && (!e.isIntersecting || e.intersectionRatio < .15)){ visible = false; stop(); }
+    }); }, {threshold:[0, .15, .3, .45, .6, .75, 1]}).observe(fr);
   });
-  if(!reels.length) return;
-  function layout(){
-    var vh = innerHeight;
-    reels.forEach(function(R){
-      /* step list never changes height */
-      var list = R.list; list.style.minHeight = ''; var max = 0, on = R.steps.findIndex(function(s){ return s.classList.contains('is-on'); });
-      R.steps.forEach(function(s, k){ R.steps.forEach(function(x, j){ x.classList.toggle('is-on', j === k); }); max = Math.max(max, list.offsetHeight); });
-      R.steps.forEach(function(x, j){ x.classList.toggle('is-on', j === on); }); list.style.minHeight = max + 'px';
-      var h = R.pin.offsetHeight;
-      /* centred in the screen; a panel taller than the screen pins by its bottom so the frame and steps stay in view */
-      R.top = Math.round(h <= vh ? (vh - h) / 2 : vh - h);
-      R.rl.style.setProperty('--pin-top', R.top + 'px');
-      R.slice = Math.round(vh * STEP);
-      R.rl.style.height = (h + R.slice * R.steps.length) + 'px';
-    });
-    tick();
-  }
-  function stop(R){ R.timers.forEach(clearTimeout); R.timers = []; }
-  function done(el, on){ el.classList.remove('press'); el.classList.toggle('done', on); var lb = el.querySelector('.lbl'); if(lb && el.getAttribute('data-done-text')) lb.textContent = on ? el.getAttribute('data-done-text') : lb.dataset.l; }
-  function panTo(el, on){ el.classList.toggle('scroll', on); var t = on && el.querySelector(el.getAttribute('data-scroll-to')); el.style.transform = t ? 'translateY(' + (-t.offsetTop) + 'px)' : ''; }
-  function apply(e, on){
-    if(e.fx === 'press'){ if(on) done(e.el, true); else done(e.el, false); }
-    else if(e.fx === 'scroll') panTo(e.el, on);
-    else e.el.classList.toggle(e.fx, on);
-  }
-  function moveCur(R, p, snap){
-    var cur = R.cur, st = R.st; if(!cur) return;
-    if(!p){ cur.classList.remove('on', 'click'); cur.style.transform = ''; return; }
-    var tg = st.querySelector(p.sel); if(!tg) return;
-    var sr = st.getBoundingClientRect(), r = tg.getBoundingClientRect(), k = st.offsetWidth / (sr.width || 1);
-    var x = r.left - sr.left + Math.min(r.width * .5, 36), y = r.top - sr.top + r.height * .55;
-    if(p.hover){ x = Math.min(r.right - sr.left - 3, sr.width - 26); y = r.top - sr.top + Math.min(r.height * .5, 12); }
-    cur.classList.add('on'); cur.classList.remove('click'); cur.style.transform = 'translate(' + (x * k).toFixed(1) + 'px,' + (y * k).toFixed(1) + 'px)';
-    if(!snap && !p.hover) R.timers.push(setTimeout(function(){ cur.classList.add('click'); }, 760));
-  }
-  /* the stage exactly as it stands at ms; snap = no transitions (used when stepping back) */
-  function state(R, ms, snap){
-    if(snap) R.st.classList.add('snap');
-    R.evs.forEach(function(e){ apply(e, e.ms < ms); });
-    var last = null; R.path.forEach(function(p){ if(p.ms - 760 <= ms) last = p; });
-    moveCur(R, last, true);
-    if(snap){ void R.st.offsetWidth; R.st.classList.remove('snap'); }
-  }
-  /* step k active; its bar fills over what is left of the step */
-  function bar(R, k, ms, run){
-    var end = k + 1 < R.at.length ? R.at[k + 1] : R.total;
-    R.steps.forEach(function(s, j){ s.classList.toggle('is-on', j === k); s.setAttribute('aria-selected', j === k ? 'true' : 'false'); s.classList.add('bar-hold'); s.style.setProperty('--p', 0); });
-    if(k < 0) return;
-    var s = R.steps[k]; s.style.setProperty('--p', Math.min(1, Math.max(0, (ms - R.at[k]) / ((end - R.at[k]) || 1))));
-    if(!run) return;
-    R.rl.style.setProperty('--d', Math.max(.3, (end - ms) / 1000) + 's'); void s.offsetWidth;
-    s.classList.remove('bar-hold'); s.style.setProperty('--p', 1);
-  }
-  /* play step k from its start to the next step's start (the last step runs to the end and holds) */
-  function playStep(R, k, back){
-    stop(R);
-    var a = R.at[k], end = k + 1 < R.at.length ? R.at[k + 1] : R.total;
-    state(R, a, back);
-    bar(R, k, a, !reduce);
-    if(reduce){ state(R, end, true); return; }
-    R.evs.forEach(function(e){ if(e.ms >= a && e.ms < end) R.timers.push(setTimeout(function(){
-      if(e.fx === 'press'){ e.el.classList.add('press'); R.timers.push(setTimeout(function(){ done(e.el, true); }, 200)); } else apply(e, true); }, e.ms - a)); });
-    R.path.forEach(function(p){ var t = p.ms - 760; if(t >= a && t < end) R.timers.push(setTimeout(function(){ moveCur(R, p, false); }, t - a)); });
-  }
-  var raf = 0;
-  function tick(){
-    raf = 0;
-    reels.forEach(function(R){
-      var y = -(R.rl.getBoundingClientRect().top - R.top);            /* px scrolled since the panel pinned */
-      var n = R.steps.length, k = y < 0 ? -1 : Math.min(n - 1, Math.floor(y / (R.slice || 1)));
-      if(k === R.k) return;
-      var prev = R.k; R.k = k;
-      if(k < 0){ stop(R); state(R, 0, true); bar(R, 0, 0, false); return; }   /* above the reel: back to its first frame */
-      playStep(R, k, prev > k);
-    });
-  }
-  addEventListener('scroll', function(){ if(!raf) raf = requestAnimationFrame(tick); }, {passive: true});
-  addEventListener('resize', function(){ reels.forEach(function(R){ R.k = -2; }); layout(); });
-  if(document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
-  addEventListener('load', layout);
-  layout();
 })();
 ;
 (function(){var v=document.querySelector('.whero__bg');if(!v)return;var m=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)');
