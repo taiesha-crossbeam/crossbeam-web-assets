@@ -10,8 +10,9 @@
     var pin = document.createElement('div'); pin.className = 'rl__pin';
     while(rl.firstChild) pin.appendChild(rl.firstChild);
     rl.appendChild(pin); rl.classList.add('rl--sc');
-    var st = rl.querySelector('.st'), steps = [].slice.call(rl.querySelectorAll('.rl__s')), total = +rl.getAttribute('data-total');
-    var at = steps.map(function(s){ return +s.getAttribute('data-at'); });
+    /* raw step bounds (Dec 3): scroll picks the step, so steps play on the animation's own bounds (data-raw-*), not the reading clock */
+    var st = rl.querySelector('.st'), steps = [].slice.call(rl.querySelectorAll('.rl__s')), total = +(rl.getAttribute('data-raw-total') || rl.getAttribute('data-total'));
+    var at = steps.map(function(s){ return +(s.getAttribute('data-raw-at') || s.getAttribute('data-at')); });
     var evs = [], cur = st.querySelector('.cur'), path = [];
     [].forEach.call(st.querySelectorAll('[data-seq]'), function(el){
       el.getAttribute('data-seq').split(',').forEach(function(x){ var i = x.indexOf(':'); evs.push({el: el, ms: +x.slice(0, i), fx: x.slice(i + 1)}); });
