@@ -88,6 +88,8 @@
     R.evs.forEach(function(e){ R.timers.push(setTimeout(function(){
       if(e.fx === 'press'){ e.el.classList.add('press'); R.timers.push(setTimeout(function(){ done(e.el, true); }, 200)); } else apply(e, true); }, e.ms)); });
     R.path.forEach(function(p){ R.timers.push(setTimeout(function(){ moveCur(R, p, false); }, Math.max(0, p.ms - 760))); });
+    /* loop (Dec 3): hold the last frame 3s, then replay while the reel is on screen; off screen it stops and restarts on return */
+    R.timers.push(setTimeout(function(){ var r = R.rl.getBoundingClientRect(); if(r.bottom > 0 && r.top < innerHeight) playAll(R); else { stop(R); R.on = false; R.k = -2; } }, R.total + 3000));
   }
   function text(R, k, f){
     R.steps.forEach(function(s, j){ s.classList.toggle('is-on', j === k); s.setAttribute('aria-selected', j === k ? 'true' : 'false'); s.classList.add('bar-hold'); s.style.setProperty('--p', j === k ? f : 0); });
