@@ -37,7 +37,7 @@
 /* animated panels: each plays its own timeline while in view */
 (function(){
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  [].forEach.call(document.querySelectorAll('.anim'), function(fg){
+  [].forEach.call(document.querySelectorAll('.anim:not([data-sc])'), function(fg){
     var total = +fg.getAttribute('data-total'), evs = [], path = [], timers = [], cur = fg.querySelector('.cur'), visible = false;
     [].forEach.call(fg.querySelectorAll('[data-seq]'), function(el){
       el.getAttribute('data-seq').split(',').forEach(function(x){ var i = x.indexOf(':'); evs.push({el: el, ms: +x.slice(0, i), fx: x.slice(i + 1)}); });
@@ -170,6 +170,24 @@ function set(){if(m&&m.matches){v.pause();v.removeAttribute('autoplay');}else{va
     vis.forEach(function(el, i){ el.style.setProperty('--rvd', Math.min(i * .08, .4).toFixed(2) + 's'); el.classList.add(el.classList.contains('wr') ? 'in' : 'rv-in'); io.unobserve(el); });
   }, {rootMargin: '0px 0px -8% 0px', threshold: .12});
   items.concat(later).forEach(function(el){ io.observe(el); });
+})();
+;
+/* second-party card: the violet shadow follows the cursor around the card */
+(function(){
+  var card = document.querySelector('.ctx__c--on'), zone = card && card.closest('.ctx'); if(!zone) return;
+  if(window.matchMedia && (matchMedia('(prefers-reduced-motion: reduce)').matches || !matchMedia('(hover: hover) and (pointer: fine)').matches)) return;
+  /* offset range is symmetric around the card, so the glow can reach the top edge as well as the bottom */
+  var MX = 40, MY = 40, raf = 0, px = 0, py = 0;
+  function run(){
+    raf = 0;
+    var r = card.getBoundingClientRect();
+    var dx = (px - (r.left + r.width / 2)) / (r.width / 2), dy = (py - (r.top + r.height / 2)) / (r.height / 2);
+    dx = Math.max(-1, Math.min(1, dx)); dy = Math.max(-1, Math.min(1, dy));
+    card.style.setProperty('--sx', (dx * MX).toFixed(1) + 'px');
+    card.style.setProperty('--sy', (dy * MY).toFixed(1) + 'px');
+  }
+  zone.addEventListener('pointermove', function(e){ px = e.clientX; py = e.clientY; zone.classList.add('is-tracking'); if(!raf) raf = requestAnimationFrame(run); });
+  zone.addEventListener('pointerleave', function(){ zone.classList.remove('is-tracking'); card.style.removeProperty('--sx'); card.style.removeProperty('--sy'); });
 })();
 ;
 /* cta + footer rollout: how far the panel has risen over the pinned band, 0 to 1 */
