@@ -10,8 +10,9 @@
     var pin = document.createElement('div'); pin.className = 'rl__pin';
     while(rl.firstChild) pin.appendChild(rl.firstChild);
     rl.appendChild(pin); rl.classList.add('rl--sc');
-    var st = rl.querySelector('.st'), steps = [].slice.call(rl.querySelectorAll('.rl__s')), total = +rl.getAttribute('data-total');
-    var at = steps.map(function(s){ return +s.getAttribute('data-at'); });
+    /* raw step bounds (Dec 3): scroll picks the step, so steps play on the animation's own bounds (data-raw-*), not the reading clock */
+    var st = rl.querySelector('.st'), steps = [].slice.call(rl.querySelectorAll('.rl__s')), total = +(rl.getAttribute('data-raw-total') || rl.getAttribute('data-total'));
+    var at = steps.map(function(s){ return +(s.getAttribute('data-raw-at') || s.getAttribute('data-at')); });
     var evs = [], cur = st.querySelector('.cur'), path = [];
     [].forEach.call(st.querySelectorAll('[data-seq]'), function(el){
       el.getAttribute('data-seq').split(',').forEach(function(x){ var i = x.indexOf(':'); evs.push({el: el, ms: +x.slice(0, i), fx: x.slice(i + 1)}); });
@@ -80,27 +81,26 @@
     R.rl.style.setProperty('--d', Math.max(.3, (end - ms) / 1000) + 's'); void s.offsetWidth;
     s.classList.remove('bar-hold'); s.style.setProperty('--p', 1);
   }
-  /* play step k from its start to the next step's start (the last step runs to the end and holds) */
-  function playStep(R, k, back){
-    stop(R);
-    var a = R.at[k], end = k + 1 < R.at.length ? R.at[k + 1] : R.total;
-    state(R, a, back);
-    bar(R, k, a, !reduce);
-    if(reduce){ state(R, end, true); return; }
-    R.evs.forEach(function(e){ if(e.ms >= a && e.ms < end) R.timers.push(setTimeout(function(){
-      if(e.fx === 'press'){ e.el.classList.add('press'); R.timers.push(setTimeout(function(){ done(e.el, true); }, 200)); } else apply(e, true); }, e.ms - a)); });
-    R.path.forEach(function(p){ var t = p.ms - 760; if(t >= a && t < end) R.timers.push(setTimeout(function(){ moveCur(R, p, false); }, t - a)); });
+  /* play-through (Dec 3): the whole animation plays once the reel pins; scroll only picks the step text */
+  function playAll(R){
+    stop(R); state(R, 0, true);
+    if(reduce){ state(R, R.total, true); return; }
+    R.evs.forEach(function(e){ R.timers.push(setTimeout(function(){
+      if(e.fx === 'press'){ e.el.classList.add('press'); R.timers.push(setTimeout(function(){ done(e.el, true); }, 200)); } else apply(e, true); }, e.ms)); });
+    R.path.forEach(function(p){ R.timers.push(setTimeout(function(){ moveCur(R, p, false); }, Math.max(0, p.ms - 760))); });
+  }
+  function text(R, k, f){
+    R.steps.forEach(function(s, j){ s.classList.toggle('is-on', j === k); s.setAttribute('aria-selected', j === k ? 'true' : 'false'); s.classList.add('bar-hold'); s.style.setProperty('--p', j === k ? f : 0); });
   }
   var raf = 0;
   function tick(){
     raf = 0;
     reels.forEach(function(R){
-      var y = -(R.rl.getBoundingClientRect().top - R.top);            /* px scrolled since the panel pinned */
-      var n = R.steps.length, k = y < 0 ? -1 : Math.min(n - 1, Math.floor(y / (R.slice || 1)));
-      if(k === R.k) return;
-      var prev = R.k; R.k = k;
-      if(k < 0){ stop(R); state(R, 0, true); bar(R, 0, 0, false); return; }   /* above the reel: back to its first frame */
-      playStep(R, k, prev > k);
+      var y = -(R.rl.getBoundingClientRect().top - R.top);             /* px scrolled since the panel pinned */
+      var n = R.steps.length, sl = R.slice || 1, k = y < 0 ? -1 : Math.min(n - 1, Math.floor(y / sl));
+      if(k < 0){ if(R.k !== -1){ R.k = -1; R.on = false; stop(R); state(R, 0, true); text(R, 0, 0); } return; }
+      if(!R.on){ R.on = true; playAll(R); }
+      R.k = k; text(R, k, Math.min(1, Math.max(0, (y - k * sl) / sl)));
     });
   }
   addEventListener('scroll', function(){ if(!raf) raf = requestAnimationFrame(tick); }, {passive: true});
