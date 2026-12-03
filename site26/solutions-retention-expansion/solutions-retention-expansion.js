@@ -82,14 +82,15 @@
     s.classList.remove('bar-hold'); s.style.setProperty('--p', 1);
   }
   /* play-through (Dec 3): the whole animation plays once the reel pins; scroll only picks the step text */
-  function playAll(R){
-    stop(R); state(R, 0, true);
+  /* catch up (Dec 3): scrolling to a step the animation hasn't reached yet jumps it to that step's start and plays on from there */
+  function playAll(R, from){
+    from = from || 0; stop(R); state(R, from, !from); R.t0 = Date.now() - from;
     if(reduce){ state(R, R.total, true); return; }
-    R.evs.forEach(function(e){ R.timers.push(setTimeout(function(){
-      if(e.fx === 'press'){ e.el.classList.add('press'); R.timers.push(setTimeout(function(){ done(e.el, true); }, 200)); } else apply(e, true); }, e.ms)); });
-    R.path.forEach(function(p){ R.timers.push(setTimeout(function(){ moveCur(R, p, false); }, Math.max(0, p.ms - 760))); });
+    R.evs.forEach(function(e){ if(e.ms >= from) R.timers.push(setTimeout(function(){
+      if(e.fx === 'press'){ e.el.classList.add('press'); R.timers.push(setTimeout(function(){ done(e.el, true); }, 200)); } else apply(e, true); }, e.ms - from)); });
+    R.path.forEach(function(p){ var t = p.ms - 760; if(t >= from) R.timers.push(setTimeout(function(){ moveCur(R, p, false); }, t - from)); });
     /* loop (Dec 3): hold the last frame 3s, then replay while the reel is on screen; off screen it stops and restarts on return */
-    R.timers.push(setTimeout(function(){ var r = R.rl.getBoundingClientRect(); if(r.bottom > 0 && r.top < innerHeight) playAll(R); else { stop(R); R.on = false; R.k = -2; } }, R.total + 3000));
+    R.timers.push(setTimeout(function(){ var r = R.rl.getBoundingClientRect(); if(r.bottom > 0 && r.top < innerHeight) playAll(R, 0); else { stop(R); R.on = false; R.k = -2; } }, R.total - from + 3000));
   }
   function text(R, k, f){
     R.steps.forEach(function(s, j){ s.classList.toggle('is-on', j === k); s.setAttribute('aria-selected', j === k ? 'true' : 'false'); s.classList.add('bar-hold'); s.style.setProperty('--p', j === k ? f : 0); });
@@ -101,7 +102,8 @@
       var y = -(R.rl.getBoundingClientRect().top - R.top);             /* px scrolled since the panel pinned */
       var n = R.steps.length, sl = R.slice || 1, k = y < 0 ? -1 : Math.min(n - 1, Math.floor(y / sl));
       if(k < 0){ if(R.k !== -1){ R.k = -1; R.on = false; stop(R); state(R, 0, true); text(R, 0, 0); } return; }
-      if(!R.on){ R.on = true; playAll(R); }
+      if(!R.on){ R.on = true; playAll(R, R.at[k]); }                    /* landing mid-reel starts at that step */
+      else if(k !== R.k && Date.now() - R.t0 < R.at[k]) playAll(R, R.at[k]);   /* ahead of the animation: catch up */
       R.k = k; text(R, k, Math.min(1, Math.max(0, (y - k * sl) / sl)));
     });
   }
