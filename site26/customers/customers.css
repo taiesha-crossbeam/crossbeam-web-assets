@@ -1,4 +1,6 @@
 /* wfhome reset: Webflow base CSS -> browser defaults (Home only) */
+/* artifacts get this from their page wrapper; without it a class with display:flex beats the hidden attribute */
+[hidden]:not([hidden=until-found i]){display:none!important}
 body{margin:0;font-size:16px;line-height:normal;letter-spacing:normal;min-height:0}
 h1,h2,h3,h4,h5,h6{font-weight:bold;line-height:normal}
 h1{font-size:2em;margin:.67em 0}h2{font-size:1.5em;margin:.83em 0}h3{font-size:1.17em;margin:1em 0}
