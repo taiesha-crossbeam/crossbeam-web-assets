@@ -113,7 +113,7 @@
       var lab = f.querySelector('label[for="' + inp.id + '"] span'); if(lab) lab.innerHTML = LABELS[n];
       if(n === 'email') inp.placeholder = 'name@company.com';
     });
-    var btn = f.querySelector('.hs-button'); if(btn) btn.value = 'Book a demo';
+    /* the button keeps HubSpot's own "Submit", which the legal line above it refers to */
   }
   load('https://js.hsforms.net/forms/embed/v2.js', function(){
     window.hbspt.forms.create({portalId: '4716094', formId: 'b018ec3c-0f37-4d26-91a0-d56c5f6115e6', sfdcCampaignId: '7014W000001FsdkQAC', target: '#hsDemoForm', css: '', onFormReady: dress});
