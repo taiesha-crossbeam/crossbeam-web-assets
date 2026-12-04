@@ -35,10 +35,14 @@
   if(tl.some(function(t){ return t[0] === 'crossbeam'; })) rows.push(['Plan', 'Supernode or&nbsp;Enterprise']);
   if(read) rows.push(['Read time', esc(read) + '&nbsp;min']);
   slot('rows').innerHTML = rows.map(function(r){ return '<div><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('');
-  var teams = $$('[data-k="team"]', D).map(function(t){ var n = t.getAttribute('data-name'); return TEAM[n] ? TEAM[n][1] : n; });
+  /* teams and use cases in the design's fixed order (the index's filter order), not the CMS reference order */
+  var TORD = ['Sales', 'Partnerships', 'RevOps', 'Customer Success', 'Marketing', 'Channel', 'Tech partner'];
+  var UORD = ['Deal acceleration', 'Account Expansion', 'Account Intelligence', 'Lead Generation', 'Enrichment', 'Ecosystem Building'];
+  function ord(list, o){ return list.slice().sort(function(a, b){ var i = o.indexOf(a), j = o.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); }); }
+  var teams = ord($$('[data-k="team"]', D).map(function(t){ return t.getAttribute('data-name'); }), TORD).map(function(n){ return TEAM[n] ? TEAM[n][1] : n; });
   slot('teams').innerHTML = teams.map(function(t){ return '<span>' + esc(t) + '</span>'; }).join('');
   slot('teamgrp').hidden = !teams.length;
-  var ucs = $$('[data-k="uc"]', D).map(function(u){ return UC[u.getAttribute('data-name')]; }).filter(Boolean);
+  var ucs = ord($$('[data-k="uc"]', D).map(function(u){ return u.getAttribute('data-name'); }), UORD).map(function(n){ return UC[n]; }).filter(Boolean);
   slot('ucs').innerHTML = ucs.map(function(u){ return u[1] ? '<a href="' + u[1] + '">' + u[0] + '</a>' : '<span>' + u[0] + '</span>'; }).join('');
   slot('ucgrp').hidden = !ucs.length;
   /* the article: Main content's own children, as Webflow renders them */
