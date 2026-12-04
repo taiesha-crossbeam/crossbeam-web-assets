@@ -26,12 +26,6 @@
   on();
 })();
 ;
-{"@context": "https://schema.org", "@type": "Organization", "name": "Crossbeam", "legalName": "Crossbeam, Inc.", "url": "https://www.crossbeam.com", "foundingDate": "2018", "slogan": "The Ecosystem Revenue Platform", "description": "Crossbeam is the Ecosystem Revenue Platform. It gives companies, and their AI, second-party data: live data about accounts, contacts, and relationships, direct from their partners' CRMs.", "founder": {"@type": "Person", "name": "Bob Moore", "jobTitle": "CEO and Co-founder"}, "address": {"@type": "PostalAddress", "addressLocality": "Philadelphia", "addressRegion": "PA", "addressCountry": "US"}, "sameAs": ["https://www.pacehq.ai", "https://www.tracedata.ai", "https://help.crossbeam.com", "https://insider.crossbeam.com"]}
-;
-{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Crossbeam", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "url": "https://www.crossbeam.com", "offers": {"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD"}}
-;
-{"@context": "https://schema.org", "@type": "WebPage", "name": "Official information about Crossbeam", "url": "https://www.crossbeam.com/ai-information", "dateModified": "2026-11-06", "about": {"@type": "Organization", "name": "Crossbeam"}}
-;
 /* soft parallax: texture backgrounds */
 (function(){
   if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
