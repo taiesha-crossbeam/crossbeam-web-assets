@@ -56,7 +56,8 @@
     if(!form && url) slot('inbtn').href = url;
   } else slot('ins').hidden = true;
   /* more ebooks: the newest current ebooks (crossbeam.com/ebook pages), this one left out */
-  var more = $$('[data-k="more"]', D).filter(function(m){ return m.getAttribute('data-slug') !== slug && /crossbeam\.com\/ebook\//.test(m.getAttribute('data-url') || ''); }).slice(0, 3);
+  function t(m){ var d = new Date(m.getAttribute('data-date') || ''); return isNaN(d) ? 0 : d.getTime(); }
+  var more = $$('[data-k="more"]', D).sort(function(a, b){ return t(b) - t(a); }).filter(function(m){ return m.getAttribute('data-slug') !== slug && /crossbeam\.com\/ebook\//.test(m.getAttribute('data-url') || ''); }).slice(0, 3);
   slot('more').innerHTML = more.map(function(m){
     var im = m.parentNode.querySelector('[data-k="morecover"]'), src = im && im.getAttribute('src');
     return '<a class="eb" href="' + m.getAttribute('data-url') + '"><span class="cover">' + (src ? '<img src="' + src + '" alt="" loading="lazy">' : '') + '</span>'
